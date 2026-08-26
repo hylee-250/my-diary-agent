@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import ai, db
-from .models import ChatRequest, StartRequest, SummarizeRequest
+from .models import AppendRequest, ChatRequest, StartRequest, SummarizeRequest
 from .prompts import should_auto_summarize, user_requested_summary
 
 load_dotenv()
@@ -121,6 +121,29 @@ def summarize(body: SummarizeRequest):
         **entry,
         "summary": result["summary"],
         "nextActions": result["nextActions"],
+    })
+    return updated
+
+
+@app.post("/api/entries/append")
+def append_entry(body: AppendRequest):
+    """오늘 일기 원문에 내용을 이어 붙입니다. 대화/요약은 유지합니다."""
+    if not body.text.strip():
+        raise HTTPException(status_code=400, detail="추가할 내용을 입력해주세요.")
+
+    entry_date = body.date or today_date()
+    entry = db.get_entry_by_date(entry_date)
+    if not entry:
+        raise HTTPException(status_code=404, detail="먼저 일기를 작성해주세요.")
+
+    addition = body.text.strip()
+    merged = f"{entry['rawText'].rstrip()}\n\n---\n\n{addition}"
+    # 원문이 바뀌면 이전 요약은 무효 → 다시 정리할 수 있게 비움
+    updated = db.upsert_entry({
+        **entry,
+        "rawText": merged,
+        "summary": "",
+        "nextActions": [],
     })
     return updated
 

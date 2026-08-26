@@ -1,11 +1,12 @@
 const API = '/api';
 
 const state = {
+  view: 'home', // home | entry
   selectedDate: todayDate(),
   entry: null,
   entries: [],
   loading: false,
-  showSummary: false,
+  appendMode: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -24,8 +25,32 @@ function formatDate(dateStr) {
   });
 }
 
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return '좋은 아침이에요';
+  if (h < 18) return '좋은 오후예요';
+  return '좋은 저녁이에요';
+}
+
 function hasSummary(entry) {
   return !!(entry?.summary || entry?.nextActions?.length);
+}
+
+function entryStatus(entry) {
+  if (!entry) return 'empty';
+  if (hasSummary(entry)) return 'done';
+  if (entry.conversation?.length) return 'chatting';
+  if (entry.rawText) return 'draft';
+  return 'empty';
+}
+
+function statusLabel(status) {
+  return {
+    empty: '미작성',
+    draft: '작성 중',
+    chatting: '대화 중',
+    done: '정리 완료',
+  }[status] || '미작성';
 }
 
 async function fetchJson(url, options) {
@@ -33,8 +58,14 @@ async function fetchJson(url, options) {
     headers: { 'Content-Type': 'application/json' },
     ...options,
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || data.error || '요청에 실패했습니다.');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = data.detail;
+    const msg = typeof detail === 'string'
+      ? detail
+      : (Array.isArray(detail) ? detail.map((d) => d.msg).join(', ') : null);
+    throw new Error(msg || data.error || '요청에 실패했습니다.');
+  }
   return data;
 }
 
@@ -48,17 +79,50 @@ function setError(msg) {
   }
 }
 
+function showToast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+}
+
 function setLoading(loading) {
   state.loading = loading;
-  $('start-btn').disabled = loading || !$('journal').value.trim();
-  $('chat-input').disabled = loading;
-  $('summarize-btn').disabled = loading;
-  $('chat-form').querySelector('button').disabled = loading;
+  const busy = loading;
+  ['start-btn', 'append-btn', 'summarize-btn', 'copy-btn', 'share-btn'].forEach((id) => {
+    const el = $(id);
+    if (el) el.disabled = busy;
+  });
+  const chatInput = $('chat-input');
+  if (chatInput) chatInput.disabled = busy;
+  const chatSubmit = $('chat-form')?.querySelector('button');
+  if (chatSubmit) chatSubmit.disabled = busy;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text ?? '';
+  return div.innerHTML;
+}
+
+function buildExportText(entry) {
+  if (!entry) return '';
+  const lines = [`📅 ${formatDate(entry.date)}`, ''];
+  lines.push('## 일기 원문', entry.rawText || '(없음)', '');
+  if (entry.summary) {
+    lines.push('## 오늘의 정리', entry.summary, '');
+  }
+  if (entry.nextActions?.length) {
+    lines.push('## 다음 행동');
+    entry.nextActions.forEach((a) => lines.push(`- ${a}`));
+    lines.push('');
+  }
+  return lines.join('\n').trim();
 }
 
 async function loadEntries() {
   state.entries = await fetchJson(`${API}/entries`);
-  renderEntryList();
 }
 
 async function loadEntry(date) {
@@ -67,39 +131,75 @@ async function loadEntry(date) {
   } catch {
     state.entry = null;
   }
-  render();
 }
 
-function renderEntryList() {
-  const list = $('entry-list');
-  if (state.entries.length === 0) {
-    list.innerHTML = '<li style="color:var(--text-muted);font-size:0.85rem">아직 작성한 일기가 없습니다.</li>';
-    return;
-  }
-  list.innerHTML = state.entries.map((e) => `
-    <li>
-      <button class="entry-item ${e.date === state.selectedDate ? 'active' : ''}" data-date="${e.date}">
-        <span class="entry-date">${formatDate(e.date)}</span>
-        <span class="entry-preview">${escapeHtml(e.summary || e.rawText)}</span>
-      </button>
-    </li>
-  `).join('');
+function showView(view) {
+  state.view = view;
+  $('view-home').classList.toggle('hidden', view !== 'home');
+  $('view-entry').classList.toggle('hidden', view !== 'entry');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
-  list.querySelectorAll('.entry-item').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.selectedDate = btn.dataset.date;
-      state.showSummary = false;
-      setError(null);
-      loadEntry(state.selectedDate);
-      loadEntries();
+function renderHome() {
+  const today = todayDate();
+  const todayEntry = state.entries.find((e) => e.date === today) || null;
+  const status = entryStatus(todayEntry);
+
+  $('home-greeting').textContent = greeting();
+  $('home-today-date').textContent = formatDate(today);
+  $('topbar-date').textContent = formatDate(today);
+
+  const pill = $('today-status');
+  pill.textContent = statusLabel(status);
+  pill.dataset.status = status;
+
+  const preview = $('today-preview');
+  if (!todayEntry) {
+    preview.textContent = '아직 오늘의 일기가 없어요. 짧게라도 적어볼까요?';
+  } else if (todayEntry.summary) {
+    preview.textContent = todayEntry.summary;
+  } else {
+    preview.textContent = todayEntry.rawText;
+  }
+
+  const btn = $('home-primary-btn');
+  if (status === 'empty') {
+    btn.textContent = '오늘 일기 쓰기';
+  } else if (status === 'done') {
+    btn.textContent = '오늘 일기 보기';
+  } else {
+    btn.textContent = '이어서 쓰기';
+  }
+
+  const list = $('home-entry-list');
+  const past = state.entries.filter((e) => e.date !== today);
+  if (past.length === 0 && !todayEntry) {
+    list.innerHTML = '<li class="empty-hint">작성한 일기가 아직 없습니다.</li>';
+  } else {
+    const items = state.entries.slice(0, 30);
+    list.innerHTML = items.map((e) => {
+      const st = entryStatus(e);
+      return `
+        <li>
+          <button type="button" class="home-entry-item" data-date="${e.date}">
+            <div class="home-entry-top">
+              <span class="home-entry-date">${formatDate(e.date)}</span>
+              <span class="status-pill sm" data-status="${st}">${statusLabel(st)}</span>
+            </div>
+            <p class="home-entry-preview">${escapeHtml(e.summary || e.rawText)}</p>
+          </button>
+        </li>`;
+    }).join('');
+    list.querySelectorAll('.home-entry-item').forEach((btnEl) => {
+      btnEl.addEventListener('click', () => openEntry(btnEl.dataset.date));
     });
-  });
+  }
 }
 
 function renderMessages(conversation) {
   const container = $('chat-messages');
   if (!conversation?.length) {
-    container.innerHTML = '<p class="chat-empty">일기를 작성하고 "대화 시작"을 누르면<br>에이전트가 질문을 던집니다.</p>';
+    container.innerHTML = '<p class="chat-empty">대화가 시작되면 여기에 표시됩니다.</p>';
     return;
   }
   container.innerHTML = conversation.map((m) => `
@@ -122,66 +222,106 @@ function renderSummaryCards(entry) {
     html += `<div class="summary-card"><h3>오늘의 정리</h3><p>${escapeHtml(entry.summary)}</p></div>`;
   }
   if (entry.nextActions?.length) {
-    html += `<div class="summary-card"><h3>다음 행동</h3><ul>${entry.nextActions.map((a) => `<li>${escapeHtml(a)}</li>`).join('')}</ul></div>`;
+    html += `<div class="summary-card"><h3>다음 행동</h3><ul>${
+      entry.nextActions.map((a) => `<li>${escapeHtml(a)}</li>`).join('')
+    }</ul></div>`;
   }
   container.innerHTML = html;
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-function render() {
+function renderEntry() {
   const isToday = state.selectedDate === todayDate();
   const entry = state.entry;
   const started = !!(entry?.conversation?.length);
+  const done = hasSummary(entry);
 
-  $('page-title').textContent = isToday ? '오늘 일기' : '일기 보기';
-  $('display-date').textContent = formatDate(state.selectedDate);
+  $('entry-date-label').textContent = formatDate(state.selectedDate);
+  $('topbar-date').textContent = formatDate(state.selectedDate);
 
-  // Journal input (today, not started)
-  $('journal-section').classList.toggle('hidden', !isToday || started);
-  if (entry?.rawText && isToday && !started) {
-    $('journal').value = entry.rawText;
-  } else if (!started && isToday) {
-    // keep current textarea value
+  // Raw display
+  const rawDisplay = $('raw-display');
+  if (entry?.rawText) {
+    rawDisplay.textContent = entry.rawText;
+    rawDisplay.classList.remove('hidden');
+  } else {
+    rawDisplay.textContent = '';
+    rawDisplay.classList.add('hidden');
   }
 
-  // Past entry raw text
-  $('past-raw-section').classList.toggle('hidden', isToday || !entry);
-  if (!isToday && entry) {
-    $('past-raw').value = entry.rawText;
+  // Write / append box
+  const writeBox = $('write-box');
+  const startBtn = $('start-btn');
+  const appendBtn = $('append-btn');
+  const toggleAppend = $('toggle-append');
+  const journalLabel = $('journal-label');
+
+  const showNewWrite = isToday && !entry?.rawText;
+  const showAppendPanel = isToday && !!entry?.rawText && state.appendMode;
+
+  writeBox.classList.toggle('hidden', !(showNewWrite || showAppendPanel));
+  startBtn.classList.toggle('hidden', !showNewWrite);
+  appendBtn.classList.toggle('hidden', !showAppendPanel);
+  toggleAppend.classList.toggle('hidden', !(isToday && entry?.rawText && !state.appendMode));
+
+  if (showNewWrite) {
+    journalLabel.textContent = '오늘 있었던 일, 생각';
+    $('journal').placeholder = '자유롭게 적어보세요...';
+  } else if (showAppendPanel) {
+    journalLabel.textContent = '추가로 남길 내용';
+    $('journal').placeholder = '더 쓰고 싶은 생각을 이어서 적어보세요...';
   }
 
-  // Chat section
-  const showChat = (isToday && started) || (!isToday && entry?.conversation?.length);
+  // Chat
+  const showChat = started || (!isToday && entry?.conversation?.length);
   $('chat-section').classList.toggle('hidden', !showChat);
-  if (showChat) {
+  if (showChat && entry) {
     renderMessages(entry.conversation);
-    const canChat = isToday && started && !hasSummary(entry);
+    const canChat = isToday && started && !done;
     $('chat-form').classList.toggle('hidden', !canChat);
   }
 
-  // Summary section
-  const showSummarySection = (isToday && started) || (!isToday && hasSummary(entry));
+  // Summary
+  const showSummarySection = (isToday && started) || (!isToday && done) || (isToday && done);
   $('summary-section').classList.toggle('hidden', !showSummarySection);
-
-  if (isToday && started) {
-    $('summarize-btn').classList.toggle('hidden', hasSummary(entry));
-    $('summary-cards').classList.toggle('hidden', !state.showSummary && !hasSummary(entry));
-    if (state.showSummary || hasSummary(entry)) {
-      renderSummaryCards(entry);
-    } else {
-      $('summary-cards').innerHTML = '';
-    }
-  } else if (!isToday && entry && hasSummary(entry)) {
+  if (isToday && started && !done) {
+    $('summarize-btn').classList.remove('hidden');
+  } else {
     $('summarize-btn').classList.add('hidden');
+  }
+  if (done && entry) {
     renderSummaryCards(entry);
+  } else if (!done) {
+    $('summary-cards').innerHTML = '';
   }
 
-  renderEntryList();
+  // Export: when there is raw text (and ideally summary)
+  const canExport = !!(entry?.rawText);
+  $('export-section').classList.toggle('hidden', !canExport);
+  $('share-btn').classList.toggle('hidden', !navigator.share);
+}
+
+async function openEntry(date) {
+  state.selectedDate = date;
+  state.appendMode = false;
+  setError(null);
+  $('journal').value = '';
+  await loadEntry(date);
+  showView('entry');
+  renderEntry();
+}
+
+async function openToday() {
+  await openEntry(todayDate());
+}
+
+async function refreshAll() {
+  await loadEntries();
+  if (state.view === 'home') {
+    renderHome();
+  } else {
+    await loadEntry(state.selectedDate);
+    renderEntry();
+  }
 }
 
 async function handleStart() {
@@ -195,8 +335,32 @@ async function handleStart() {
       body: JSON.stringify({ date: state.selectedDate, rawText }),
     });
     state.entry = data.entry;
+    $('journal').value = '';
+    state.appendMode = false;
     await loadEntries();
-    render();
+    renderEntry();
+  } catch (e) {
+    setError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function handleAppend() {
+  const text = $('journal').value.trim();
+  if (!text) return;
+  setLoading(true);
+  setError(null);
+  try {
+    state.entry = await fetchJson(`${API}/entries/append`, {
+      method: 'POST',
+      body: JSON.stringify({ date: state.selectedDate, text }),
+    });
+    $('journal').value = '';
+    state.appendMode = false;
+    await loadEntries();
+    renderEntry();
+    showToast('원문에 추가했어요');
   } catch (e) {
     setError(e.message);
   } finally {
@@ -217,11 +381,10 @@ async function handleChat(e) {
       body: JSON.stringify({ date: state.selectedDate, message }),
     });
     state.entry = data.entry;
-    if (data.summarized) state.showSummary = true;
     await loadEntries();
-    render();
-  } catch (e) {
-    setError(e.message);
+    renderEntry();
+  } catch (err) {
+    setError(err.message);
   } finally {
     setLoading(false);
   }
@@ -235,9 +398,8 @@ async function handleSummarize() {
       method: 'POST',
       body: JSON.stringify({ date: state.selectedDate }),
     });
-    state.showSummary = true;
     await loadEntries();
-    render();
+    renderEntry();
   } catch (e) {
     setError(e.message);
   } finally {
@@ -245,13 +407,71 @@ async function handleSummarize() {
   }
 }
 
-// Event listeners
-$('start-btn').addEventListener('click', handleStart);
-$('journal').addEventListener('input', () => {
-  $('start-btn').disabled = state.loading || !$('journal').value.trim();
+async function handleCopy() {
+  const text = buildExportText(state.entry);
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('복사했어요. 메모에 붙여넣기 하세요');
+  } catch {
+    setError('복사에 실패했습니다. 길게 눌러 직접 복사해 주세요.');
+  }
+}
+
+async function handleShare() {
+  const text = buildExportText(state.entry);
+  if (!text) return;
+  const title = `일기 · ${formatDate(state.entry.date)}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text });
+    } catch (e) {
+      if (e.name !== 'AbortError') setError('공유를 취소했거나 사용할 수 없습니다.');
+    }
+  } else {
+    await handleCopy();
+  }
+}
+
+// Events
+$('nav-home').addEventListener('click', async () => {
+  state.view = 'home';
+  setError(null);
+  await loadEntries();
+  showView('home');
+  renderHome();
 });
+
+$('back-home').addEventListener('click', () => $('nav-home').click());
+
+$('home-primary-btn').addEventListener('click', () => openToday());
+
+$('start-btn').addEventListener('click', handleStart);
+$('append-btn').addEventListener('click', handleAppend);
+$('toggle-append').addEventListener('click', () => {
+  state.appendMode = true;
+  renderEntry();
+  $('journal').focus();
+});
+
+$('journal').addEventListener('input', () => {
+  const empty = !$('journal').value.trim();
+  $('start-btn').disabled = state.loading || empty;
+  $('append-btn').disabled = state.loading || empty;
+});
+
 $('chat-form').addEventListener('submit', handleChat);
 $('summarize-btn').addEventListener('click', handleSummarize);
+$('copy-btn').addEventListener('click', handleCopy);
+$('share-btn').addEventListener('click', handleShare);
 
 // Init
-loadEntries().then(() => loadEntry(state.selectedDate));
+(async () => {
+  try {
+    await loadEntries();
+    showView('home');
+    renderHome();
+  } catch (e) {
+    setError(e.message);
+  }
+})();
