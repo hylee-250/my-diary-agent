@@ -31,3 +31,8 @@ class ChatRequest(BaseModel):
 
 class SummarizeRequest(BaseModel):
     date: Optional[str] = None
+
+
+class AppendRequest(BaseModel):
+    text: str
+    date: Optional[str] = None

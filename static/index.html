@@ -2,58 +2,105 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>오늘 일기</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css?v=2" />
 </head>
 <body>
   <div class="app">
-    <main class="main">
-      <header class="header">
-        <h1 id="page-title">오늘 일기</h1>
-        <span class="date" id="display-date"></span>
-      </header>
+    <header class="topbar">
+      <button type="button" id="nav-home" class="brand" aria-label="홈으로">오늘 일기</button>
+      <span class="topbar-date" id="topbar-date"></span>
+    </header>
 
-      <div id="error-banner" class="error-banner hidden"></div>
+    <div id="error-banner" class="error-banner hidden"></div>
+    <div id="toast" class="toast hidden" role="status"></div>
 
-      <section id="journal-section" class="journal-input">
-        <label for="journal">오늘 있었던 일, 생각</label>
-        <textarea id="journal" placeholder="오늘 하루 어땠는지 자유롭게 적어보세요..." rows="4"></textarea>
-        <div class="actions">
-          <button id="start-btn" class="btn-primary">대화 시작</button>
+    <!-- HOME -->
+    <section id="view-home" class="view">
+      <div class="hero">
+        <p class="hero-eyebrow" id="home-greeting">안녕하세요</p>
+        <h1 class="hero-title">생각 정리</h1>
+        <p class="hero-sub">짧게 쓰고, 질문으로 정리하고, 다음 행동까지.</p>
+      </div>
+
+      <article class="today-card" id="today-card">
+        <div class="today-card-head">
+          <div>
+            <p class="today-label">오늘</p>
+            <p class="today-date" id="home-today-date"></p>
+          </div>
+          <span class="status-pill" id="today-status">미작성</span>
         </div>
+        <p class="today-preview" id="today-preview">아직 오늘의 일기가 없어요.</p>
+        <div class="today-actions">
+          <button type="button" id="home-primary-btn" class="btn-primary">오늘 일기 쓰기</button>
+        </div>
+      </article>
+
+      <section class="home-list-section">
+        <div class="section-head">
+          <h2>지난 일기</h2>
+        </div>
+        <ul id="home-entry-list" class="home-entry-list"></ul>
+      </section>
+    </section>
+
+    <!-- ENTRY / WRITE -->
+    <section id="view-entry" class="view hidden">
+      <div class="entry-toolbar">
+        <button type="button" id="back-home" class="btn-ghost">← 홈</button>
+        <span class="entry-toolbar-date" id="entry-date-label"></span>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>일기 원문</h2>
+          <span class="panel-hint">처음 쓴 내용은 그대로 저장됩니다</span>
+        </div>
+        <div id="raw-display" class="raw-display"></div>
+
+        <div id="write-box" class="write-box hidden">
+          <label for="journal" id="journal-label">오늘 있었던 일, 생각</label>
+          <textarea id="journal" placeholder="자유롭게 적어보세요..." rows="5"></textarea>
+          <div class="actions">
+            <button type="button" id="start-btn" class="btn-primary">대화 시작</button>
+            <button type="button" id="append-btn" class="btn-secondary hidden">원문에 추가</button>
+          </div>
+        </div>
+
+        <button type="button" id="toggle-append" class="btn-text hidden">+ 내용 더 쓰기</button>
       </section>
 
-      <section id="past-raw-section" class="journal-input hidden">
-        <label>일기 원문</label>
-        <textarea id="past-raw" readonly rows="3"></textarea>
-      </section>
-
-      <section id="chat-section" class="chat-section hidden">
+      <section id="chat-section" class="chat-section panel-flush hidden">
         <div class="chat-header">대화</div>
         <div class="chat-messages" id="chat-messages"></div>
         <form id="chat-form" class="chat-input">
-          <input id="chat-input" placeholder="답변을 적어보세요... (정리해줘 라고 하면 요약됩니다)" />
+          <input id="chat-input" placeholder="답변을 적어보세요... (정리해줘)" autocomplete="off" />
           <button type="submit" class="btn-primary">보내기</button>
         </form>
       </section>
 
       <section id="summary-section" class="summary-section hidden">
         <div class="summary-actions">
-          <button id="summarize-btn" class="btn-secondary">오늘 정리 보기</button>
+          <button type="button" id="summarize-btn" class="btn-secondary">오늘 정리 보기</button>
         </div>
         <div id="summary-cards" class="summary-cards"></div>
       </section>
-    </main>
 
-    <aside class="sidebar">
-      <h2>지난 일기</h2>
-      <ul id="entry-list" class="entry-list"></ul>
-    </aside>
+      <section id="export-section" class="export-section hidden">
+        <p class="export-label">메모 앱에 저장</p>
+        <div class="export-actions">
+          <button type="button" id="copy-btn" class="btn-secondary">복사</button>
+          <button type="button" id="share-btn" class="btn-primary">공유 (메모)</button>
+        </div>
+        <p class="export-hint">iPhone: 공유 → 메모 선택 · Mac: 복사 후 메모에 붙여넣기</p>
+      </section>
+    </section>
   </div>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>
