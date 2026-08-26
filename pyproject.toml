@@ -1,0 +1,15 @@
+[project]
+name = "daily-journal"
+version = "1.0.0"
+description = "매일 일기 + 생각 정리 에이전트"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "anthropic>=0.42.0",
+    "python-dotenv>=1.0.0",
+    "psycopg[binary]>=3.1.0",
+]
+
+[tool.uv]
+package = false

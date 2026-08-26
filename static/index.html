@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘 일기</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app">
+    <main class="main">
+      <header class="header">
+        <h1 id="page-title">오늘 일기</h1>
+        <span class="date" id="display-date"></span>
+      </header>
+
+      <div id="error-banner" class="error-banner hidden"></div>
+
+      <section id="journal-section" class="journal-input">
+        <label for="journal">오늘 있었던 일, 생각</label>
+        <textarea id="journal" placeholder="오늘 하루 어땠는지 자유롭게 적어보세요..." rows="4"></textarea>
+        <div class="actions">
+          <button id="start-btn" class="btn-primary">대화 시작</button>
+        </div>
+      </section>
+
+      <section id="past-raw-section" class="journal-input hidden">
+        <label>일기 원문</label>
+        <textarea id="past-raw" readonly rows="3"></textarea>
+      </section>
+
+      <section id="chat-section" class="chat-section hidden">
+        <div class="chat-header">대화</div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <form id="chat-form" class="chat-input">
+          <input id="chat-input" placeholder="답변을 적어보세요... (정리해줘 라고 하면 요약됩니다)" />
+          <button type="submit" class="btn-primary">보내기</button>
+        </form>
+      </section>
+
+      <section id="summary-section" class="summary-section hidden">
+        <div class="summary-actions">
+          <button id="summarize-btn" class="btn-secondary">오늘 정리 보기</button>
+        </div>
+        <div id="summary-cards" class="summary-cards"></div>
+      </section>
+    </main>
+
+    <aside class="sidebar">
+      <h2>지난 일기</h2>
+      <ul id="entry-list" class="entry-list"></ul>
+    </aside>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
