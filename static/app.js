@@ -15,6 +15,12 @@ function todayDate() {
   return new Date().toLocaleDateString('sv-SE');
 }
 
+function yesterdayDate() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return d.toLocaleDateString('sv-SE');
+}
+
 function formatDate(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
   return d.toLocaleDateString('ko-KR', {
@@ -140,9 +146,65 @@ function showView(view) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function renderYesterdayRecall(yesterdayEntry) {
+  const section = $('yesterday-recall');
+  if (!yesterdayEntry) {
+    section.classList.add('hidden');
+    return;
+  }
+
+  section.classList.remove('hidden');
+  const status = entryStatus(yesterdayEntry);
+
+  $('yesterday-date-label').textContent = formatDate(yesterdayEntry.date);
+  const statusEl = $('yesterday-status');
+  statusEl.textContent = statusLabel(status);
+  statusEl.dataset.status = status;
+
+  const rawEl = $('yesterday-raw');
+  if (yesterdayEntry.rawText) {
+    rawEl.textContent = yesterdayEntry.rawText;
+    rawEl.classList.remove('empty');
+  } else {
+    rawEl.textContent = '일기 원문이 없어요.';
+    rawEl.classList.add('empty');
+  }
+
+  const summaryBlock = $('yesterday-summary-block');
+  const summaryEl = $('yesterday-summary');
+  summaryEl.classList.remove('muted');
+  if (yesterdayEntry.summary) {
+    summaryBlock.classList.remove('hidden');
+    summaryEl.textContent = yesterdayEntry.summary;
+  } else if (yesterdayEntry.conversation?.length) {
+    summaryBlock.classList.remove('hidden');
+    summaryEl.textContent = '대화는 있지만 아직 정리되지 않았어요. 전체 보기에서 이어서 정리할 수 있어요.';
+    summaryEl.classList.add('muted');
+  } else {
+    summaryBlock.classList.add('hidden');
+    summaryEl.textContent = '';
+  }
+
+  const actionsBlock = $('yesterday-actions-block');
+  const actionsEl = $('yesterday-actions');
+  if (yesterdayEntry.nextActions?.length) {
+    actionsBlock.classList.remove('hidden');
+    actionsEl.innerHTML = yesterdayEntry.nextActions
+      .map((a) => `<li>${escapeHtml(a)}</li>`)
+      .join('');
+  } else {
+    actionsBlock.classList.add('hidden');
+    actionsEl.innerHTML = '';
+  }
+
+  $('yesterday-open-btn').onclick = () => openEntry(yesterdayEntry.date);
+}
+
 function renderHome() {
   const today = todayDate();
+  const yesterday = yesterdayDate();
   const todayEntry = state.entries.find((e) => e.date === today) || null;
+  const yesterdayEntry = state.entries.find((e) => e.date === yesterday) || null;
   const status = entryStatus(todayEntry);
 
   $('home-greeting').textContent = greeting();
@@ -171,8 +233,10 @@ function renderHome() {
     btn.textContent = '이어서 쓰기';
   }
 
+  renderYesterdayRecall(yesterdayEntry);
+
   const list = $('home-entry-list');
-  const past = state.entries.filter((e) => e.date !== today);
+  const past = state.entries.filter((e) => e.date !== today && e.date !== yesterday);
   if (past.length === 0 && !todayEntry) {
     list.innerHTML = '<li class="empty-hint">작성한 일기가 아직 없습니다.</li>';
   } else {

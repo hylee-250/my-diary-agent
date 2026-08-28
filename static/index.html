@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=2" />
+  <link rel="stylesheet" href="/static/style.css?v=3" />
 </head>
 <body>
   <div class="app">
@@ -40,6 +40,36 @@
           <button type="button" id="home-primary-btn" class="btn-primary">오늘 일기 쓰기</button>
         </div>
       </article>
+
+      <section id="yesterday-recall" class="yesterday-recall hidden">
+        <div class="section-head">
+          <h2>어제 기억하기</h2>
+          <p class="section-sub">전날 쓴 일기와 대화 정리를 확인하고 오늘을 시작해요.</p>
+        </div>
+        <article class="yesterday-card">
+          <div class="yesterday-card-head">
+            <p class="yesterday-date" id="yesterday-date-label"></p>
+            <span class="status-pill sm" id="yesterday-status"></span>
+          </div>
+
+          <div class="yesterday-block">
+            <h3 class="yesterday-block-title">일기 원문</h3>
+            <div class="yesterday-raw" id="yesterday-raw"></div>
+          </div>
+
+          <div class="yesterday-block" id="yesterday-summary-block">
+            <h3 class="yesterday-block-title">대화 정리</h3>
+            <p class="yesterday-summary" id="yesterday-summary"></p>
+          </div>
+
+          <div class="yesterday-block hidden" id="yesterday-actions-block">
+            <h3 class="yesterday-block-title">다음 행동</h3>
+            <ul class="yesterday-actions" id="yesterday-actions"></ul>
+          </div>
+
+          <button type="button" id="yesterday-open-btn" class="btn-text yesterday-open">전체 보기 →</button>
+        </article>
+      </section>
 
       <section class="home-list-section">
         <div class="section-head">
@@ -101,6 +131,6 @@
       </section>
     </section>
   </div>
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>
